@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>农药登记数据检索分析平台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        :root {
+            --primary: #2F5496;
+            --primary-light: #4472C4;
+            --primary-dark: #1F3864;
+            --bg: #f0f2f5;
+            --card-bg: #ffffff;
+            --text: #1a1a2e;
+            --text-muted: #6c757d;
+            --border: #e0e0e0;
+            --success: #28a745;
+            --warning: #ffc107;
+            --danger: #dc3545;
+        }
+        * { box-sizing: border-box; }
+        body {
+            background: var(--bg);
+            font-family: 'Microsoft YaHei', 'Segoe UI', sans-serif;
+            color: var(--text);
+            margin: 0;
+        }
+        .navbar {
+            background: linear-gradient(135deg, var(--primary-dark), var(--primary));
+            padding: 0 20px;
+            height: 56px;
+            display: flex;
+            align-items: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+        .navbar-brand {
+            color: #fff;
+            font-size: 18px;
+            font-weight: 600;
+            margin-right: 30px;
+        }
+        .nav-tabs {
+            display: flex;
+            gap: 4px;
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .nav-tabs li a {
+            color: rgba(255,255,255,0.7);
+            text-decoration: none;
+            padding: 8px 20px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: block;
+        }
+        .nav-tabs li a:hover { color: #fff; background: rgba(255,255,255,0.1); }
+        .nav-tabs li a.active {
+            background: rgba(255,255,255,0.2);
+            color: #fff;
+            font-weight: 500;
+        }
+        .content { padding: 20px; max-width: 1600px; margin: 0 auto; }
+        .card {
+            background: var(--card-bg);
+            border-radius: 10px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            border: 1px solid var(--border);
+            margin-bottom: 16px;
+            overflow: hidden;
+        }
+        .card-header {
+            padding: 12px 20px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .card-header h5 { margin: 0; font-size: 15px; font-weight: 600; color: var(--primary-dark); }
+        .card-body { padding: 20px; }
+
+        /* Search */
+        .search-bar {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+        .search-input {
+            flex: 1;
+            min-width: 300px;
+            padding: 10px 16px;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+        .search-input:focus { outline: none; border-color: var(--primary-light); }
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .filter-item label { font-size: 12px; color: var(--text-muted); margin-bottom: 4px; display: block; }
+        .filter-item input, .filter-item select {
+            width: 100%;
+            padding: 7px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 13px;
+        }
+        .btn-primary {
+            background: var(--primary);
+            border: none;
+            padding: 9px 24px;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-primary:hover { background: var(--primary-light); }
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            padding: 9px 16px;
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .btn-outline:hover { border-color: var(--primary); color: var(--primary); }
+
+        /* Table */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .data-table th {
+            background: var(--primary-dark);
+            color: #fff;
+            padding: 10px 12px;
+            text-align: left;
+            font-weight: 500;
+            position: sticky;
+            top: 0;
+            white-space: nowrap;
+        }
+        .data-table td {
+            padding: 8px 12px;
+            border-bottom: 1px solid #f0f0f0;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .data-table tr:hover { background: #f5f7fa; }
+        .data-table tr:nth-child(even) { background: #fafbfc; }
+        .data-table tr:nth-child(even):hover { background: #f0f5ff; }
+
+        /* Badge */
+        .badge-tag {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+        .badge-blue { background: #E6F1FB; color: #185FA5; }
+        .badge-green { background: #EAF3DE; color: #3B6D11; }
+        .badge-orange { background: #FAEEDA; color: #854F0B; }
+        .badge-red { background: #FCEBEB; color: #A32D2D; }
+        .badge-purple { background: #EEEDFE; color: #534AB7; }
+        .badge-gray { background: #F1EFE8; color: #5F5E5A; }
+
+        /* Pagination */
+        .pagination {
+            display: flex;
+            gap: 4px;
+            justify-content: center;
+            align-items: center;
+            padding: 16px 0;
+        }
+        .pagination button {
+            min-width: 36px;
+            height: 36px;
+            border: 1px solid var(--border);
+            background: #fff;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+            color: var(--text);
+        }
+        .pagination button:hover { border-color: var(--primary); }
+        .pagination button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+        .pagination button:disabled { opacity: 0.4; cursor: not-allowed; }
+        .pagination .page-info { padding: 0 12px; font-size: 13px; color: var(--text-muted); }
+
+        /* Charts */
+        .chart-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+        .chart-box { height: 320px; }
+
+        /* Dashboard filter bar */
+        .dash-filter-bar {
+            background: var(--card-bg);
+            border-radius: 10px;
+            padding: 16px 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            border: 1px solid var(--border);
+        }
+        .dash-filter-bar .filter-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+        .dash-filter-bar .filter-item {
+            flex: 1;
+            min-width: 140px;
+        }
+        .dash-filter-bar .filter-item label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+            display: block;
+        }
+        .dash-filter-bar .filter-item input,
+        .dash-filter-bar .filter-item select {
+            width: 100%;
+            padding: 7px 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 13px;
+        }
+        .dash-filter-bar .filter-item input:focus,
+        .dash-filter-bar .filter-item select:focus {
+            outline: none;
+            border-color: var(--primary-light);
+        }
+        .filter-chips {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+            align-items: center;
+        }
+        .filter-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: #E6F1FB;
+            color: #185FA5;
+            border-radius: 16px;
+            font-size: 12px;
+            font-weight: 500;
+        }
+        .filter-chip .remove {
+            cursor: pointer;
+            font-size: 14px;
+            line-height: 1;
+            opacity: 0.6;
+        }
+        .filter-chip .remove:hover { opacity: 1; }
+        .chart-clickable { cursor: pointer; }
+        .chart-clickable:hover { box-shadow: 0 0 0 2px var(--primary-light); border-radius: 10px; }
+
+        /* Stats cards */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        .stat-card {
+            background: var(--card-bg);
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+            border: 1px solid var(--border);
+        }
+        .stat-card .value { font-size: 28px; font-weight: 700; color: var(--primary); }
+        .stat-card .label { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+
+        /* Compare */
+        .compare-input {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .compare-input input {
+            padding: 8px 12px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 13px;
+        }
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 10px;
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            background: #fafbfc;
+        }
+        .upload-zone:hover { border-color: var(--primary-light); background: #f5f7ff; }
+        .upload-zone.dragover { border-color: var(--primary); background: #E6F1FB; }
+
+        /* Match result */
+        .match-row {
+            display: grid;
+            grid-template-columns: 50px 1fr 1fr 80px;
+            gap: 12px;
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            align-items: center;
+        }
+        .match-score {
+            text-align: center;
+            font-weight: 600;
+            font-size: 15px;
+        }
+        .score-high { color: var(--success); }
+        .score-medium { color: var(--warning); }
+        .score-low { color: var(--text-muted); }
+
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+        }
+        .modal-overlay.show { display: flex; }
+        .modal-content {
+            background: #fff;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 700px;
+            max-height: 80vh;
+            overflow-y: auto;
+            padding: 0;
+        }
+        .modal-header {
+            padding: 16px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-header h5 { margin: 0; font-size: 16px; color: var(--primary-dark); }
+        .modal-close { background: none; border: none; font-size: 20px; cursor: pointer; color: var(--text-muted); }
+        .modal-body { padding: 24px; }
+        .detail-row {
+            display: grid;
+            grid-template-columns: 140px 1fr;
+            gap: 8px;
+            padding: 8px 0;
+            border-bottom: 1px solid #f5f5f5;
+        }
+        .detail-row .label { color: var(--text-muted); font-size: 13px; }
+        .detail-row .value { font-size: 13px; word-break: break-all; }
+
+        .loading { text-align: center; padding: 40px; color: var(--text-muted); }
+        .loading .spinner {
+            border: 3px solid #f0f0f0;
+            border-top: 3px solid var(--primary);
+            border-radius: 50%;
+            width: 36px; height: 36px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 12px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .hidden { display: none !important; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .chart-grid { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); }
+            .filter-grid { grid-template-columns: 1fr; }
+            .compare-input { grid-template-columns: 1fr; }
+            .match-row { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <span class="navbar-brand"><i class="bi bi-search"></i> 农药登记数据检索分析平台</span>
+        <ul class="nav-tabs">
+            <li><a id="tab-search" class="active" onclick="switchTab('search')">数据检索</a></li>
+            <li><a id="tab-dashboard" onclick="switchTab('dashboard')">可视化仪表盘</a></li>
+            <li><a id="tab-compare" onclick="switchTab('compare')">产品对比</a></li>
+            <li><a id="tab-manage" onclick="switchTab('manage')">数据管理</a></li>
+        </ul>
+    </nav>
+
+    <div class="content">
+        <!-- Search Tab -->
+        <div id="panel-search">
+            <div class="card">
+                <div class="card-header"><h5><i class="bi bi-funnel"></i> 搜索与筛选</h5></div>
+                <div class="card-body">
+                    <div class="search-bar">
+                        <input type="text" id="searchInput" class="search-input" placeholder="搜索登记证号、农药名称、有效成分、企业...">
+                        <button class="btn-primary" onclick="doSearch()"><i class="bi bi-search"></i> 搜索</button>
+                        <button class="btn-outline" onclick="resetFilters()">重置</button>
+                        <button class="btn-outline" onclick="exportCSV()"><i class="bi bi-download"></i> 导出</button>
+                    </div>
+                    <div class="filter-grid">
+                        <div class="filter-item">
+                            <label>农药类别</label>
+                            <select id="filter-category" onchange="doSearch()">
+                                <option value="">全部</option>
+                            </select>
+                        </div>
+                        <div class="filter-item">
+                            <label>毒性</label>
+                            <select id="filter-toxicity" onchange="doSearch()">
+                                <option value="">全部</option>
+                            </select>
+                        </div>
+                        <div class="filter-item">
+                            <label>剂型</label>
+                            <select id="filter-formulation" onchange="doSearch()">
+                                <option value="">全部</option>
+                            </select>
+                        </div>
+                        <div class="filter-item">
+                            <label>登记证持有人</label>
+                            <input type="text" id="filter-holder" placeholder="企业名称">
+                        </div>
+                        <div class="filter-item">
+                            <label>有效成分</label>
+                            <input type="text" id="filter-ingredient" placeholder="有效成分名称">
+                        </div>
+                        <div class="filter-item">
+                            <label>批准日期从</label>
+                            <input type="text" id="filter-date-from" placeholder="2020-01-01">
+                        </div>
+                        <div class="filter-item">
+                            <label>批准日期至</label>
+                            <input type="text" id="filter-date-to" placeholder="2026-12-31">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="bi bi-table"></i> 检索结果</h5>
+                    <span id="result-count" class="badge-tag badge-blue">0 条</span>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>登记证号</th>
+                                <th>农药名称</th>
+                                <th>类别</th>
+                                <th>剂型</th>
+                                <th>总含量</th>
+                                <th>毒性</th>
+                                <th>有效成分</th>
+                                <th>登记证持有人</th>
+                                <th>有效期至</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="result-tbody">
+                            <tr><td colspan="10" style="text-align:center;padding:20px;color:var(--text-muted)">输入搜索条件后点击搜索</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+
+        <!-- Dashboard Tab -->
+        <div id="panel-dashboard" class="hidden">
+            <!-- Dashboard Filter Bar -->
+            <div class="dash-filter-bar">
+                <div class="filter-row">
+                    <div class="filter-item" style="flex:2;min-width:200px">
+                        <label>关键词搜索</label>
+                        <input type="text" id="dash-search" placeholder="搜索名称、证号、企业、成分..." onkeypress="if(event.key==='Enter')applyDashFilter()">
+                    </div>
+                    <div class="filter-item">
+                        <label>农药类别</label>
+                        <select id="dash-category" onchange="applyDashFilter()">
+                            <option value="">全部</option>
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <label>毒性</label>
+                        <select id="dash-toxicity" onchange="applyDashFilter()">
+                            <option value="">全部</option>
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <label>剂型</label>
+                        <select id="dash-formulation" onchange="applyDashFilter()">
+                            <option value="">全部</option>
+                        </select>
+                    </div>
+                    <div class="filter-item">
+                        <label>批准日期从</label>
+                        <input type="text" id="dash-date-from" placeholder="2020-01-01">
+                    </div>
+                    <div class="filter-item">
+                        <label>至</label>
+                        <input type="text" id="dash-date-to" placeholder="2026-12-31">
+                    </div>
+                    <div style="display:flex;gap:8px">
+                        <button class="btn-primary" onclick="applyDashFilter()"><i class="bi bi-funnel"></i> 筛选</button>
+                        <button class="btn-outline" onclick="clearDashFilters()">清除</button>
+                    </div>
+                </div>
+                <div class="filter-chips" id="dash-filter-chips"></div>
+            </div>
+
+            <div class="stats-grid" id="stats-grid">
+                <div class="stat-card"><div class="value" id="stat-total">-</div><div class="label">登记总数</div></div>
+                <div class="stat-card"><div class="value" id="stat-holders">-</div><div class="label">登记企业数</div></div>
+                <div class="stat-card"><div class="value" id="stat-categories">-</div><div class="label">农药类别数</div></div>
+                <div class="stat-card"><div class="value" id="stat-ingredients">-</div><div class="label">有效成分数</div></div>
+            </div>
+            <div class="chart-grid">
+                <div class="card chart-clickable"><div class="card-header"><h5>农药类别分布 <span style="font-size:11px;color:var(--text-muted)">（点击筛选）</span></h5></div><div class="card-body"><div id="chart-category" class="chart-box"></div></div></div>
+                <div class="card chart-clickable"><div class="card-header"><h5>毒性等级分布 <span style="font-size:11px;color:var(--text-muted)">（点击筛选）</span></h5></div><div class="card-body"><div id="chart-toxicity" class="chart-box"></div></div></div>
+                <div class="card chart-clickable"><div class="card-header"><h5>剂型分布 TOP15 <span style="font-size:11px;color:var(--text-muted)">（点击筛选）</span></h5></div><div class="card-body"><div id="chart-formulation" class="chart-box"></div></div></div>
+                <div class="card chart-clickable"><div class="card-header"><h5>有效成分分布 TOP15 <span style="font-size:11px;color:var(--text-muted)">（点击筛选）</span></h5></div><div class="card-body"><div id="chart-ingredient" class="chart-box"></div></div></div>
+            </div>
+            <div class="card chart-clickable"><div class="card-header"><h5>登记数量年度趋势</h5></div><div class="card-body"><div id="chart-timeline" style="height:300px;"></div></div></div>
+            <div class="card chart-clickable"><div class="card-header"><h5>登记证持有人 TOP20 <span style="font-size:11px;color:var(--text-muted)">（点击筛选）</span></h5></div><div class="card-body"><div id="chart-holder" style="height:500px;"></div></div></div>
+        </div>
+
+        <!-- Compare Tab -->
+        <div id="panel-compare" class="hidden">
+            <div class="card">
+                <div class="card-header"><h5><i class="bi bi-arrow-left-right"></i> 产品对比分析</h5></div>
+                <div class="card-body">
+                    <ul class="nav nav-pills mb-3">
+                        <li class="nav-item"><a class="nav-link active" id="compare-tab-single" onclick="switchCompareMode('single')">单个产品对比</a></li>
+                        <li class="nav-item"><a class="nav-link" id="compare-tab-excel" onclick="switchCompareMode('excel')">Excel批量对比</a></li>
+                    </ul>
+
+                    <!-- Single Compare -->
+                    <div id="compare-single">
+                        <p style="color:var(--text-muted);margin-bottom:16px">输入产品信息，系统将自动匹配数据库中的相似产品并计算匹配度</p>
+                        <div class="compare-input">
+                            <div>
+                                <label style="font-size:12px;color:var(--text-muted)">农药名称</label>
+                                <input type="text" id="cmp-name" placeholder="如：阿维菌素" style="width:100%;margin-top:4px">
+                            </div>
+                            <div>
+                                <label style="font-size:12px;color:var(--text-muted)">有效成分</label>
+                                <input type="text" id="cmp-ingredient" placeholder="如：阿维菌素" style="width:100%;margin-top:4px">
+                            </div>
+                            <div>
+                                <label style="font-size:12px;color:var(--text-muted)">剂型</label>
+                                <input type="text" id="cmp-formulation" placeholder="如：乳油" style="width:100%;margin-top:4px">
+                            </div>
+                            <div>
+                                <label style="font-size:12px;color:var(--text-muted)">企业名称</label>
+                                <input type="text" id="cmp-holder" placeholder="如：某生物科技有限公司" style="width:100%;margin-top:4px">
+                            </div>
+                            <div>
+                                <label style="font-size:12px;color:var(--text-muted)">农药类别</label>
+                                <input type="text" id="cmp-category" placeholder="如：杀虫剂" style="width:100%;margin-top:4px">
+                            </div>
+                        </div>
+                        <button class="btn-primary" onclick="doCompare()" style="margin-top:8px"><i class="bi bi-arrow-left-right"></i> 开始对比</button>
+                        <div id="compare-results-single" style="margin-top:20px"></div>
+                    </div>
+
+                    <!-- Excel Compare -->
+                    <div id="compare-excel" class="hidden">
+                        <p style="color:var(--text-muted);margin-bottom:16px">上传Excel文件（需包含列：农药名称/有效成分/剂型/企业名称/登记证号/农药类别，至少一项），系统将自动匹配并返回结果</p>
+                        <div class="upload-zone" id="upload-zone" onclick="document.getElementById('excel-file').click()">
+                            <i class="bi bi-cloud-upload" style="font-size:40px;color:var(--primary)"></i>
+                            <p style="margin-top:12px">点击或拖拽Excel文件到此处</p>
+                            <p style="font-size:12px;color:var(--text-muted)">支持 .xlsx 格式，最多对比1000行</p>
+                            <input type="file" id="excel-file" accept=".xlsx" style="display:none" onchange="uploadExcel(this)">
+                        </div>
+                        <div id="compare-results-excel" style="margin-top:20px"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Manage Tab -->
+        <div id="panel-manage" class="hidden">
+            <div class="stats-grid">
+                <div class="stat-card"><div class="value" id="manage-total">-</div><div class="label">数据库总记录</div></div>
+                <div class="stat-card"><div class="value" id="manage-holders">-</div><div class="label">企业数</div></div>
+                <div class="stat-card"><div class="value" id="manage-regnos">-</div><div class="label">登记证号数</div></div>
+                <div class="stat-card"><div class="value" id="manage-dbsize">-</div><div class="label">数据库大小 (MB)</div></div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h5><i class="bi bi-cloud-arrow-up"></i> Excel数据导入</h5></div>
+                <div class="card-body">
+                    <p style="color:var(--text-muted);margin-bottom:16px;font-size:13px">
+                        上传Excel文件更新数据库。系统会自动识别表头并映射到对应字段。支持14个字段的智能匹配（如"登记证号"、"农药名称"、"有效成分"等多种表头写法）。
+                    </p>
+                    <div style="margin-bottom:16px">
+                        <label style="font-size:13px;font-weight:600;margin-bottom:8px;display:block">导入模式</label>
+                        <div style="display:flex;gap:16px;flex-wrap:wrap">
+                            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
+                                <input type="radio" name="import-mode" value="merge" checked>
+                                <strong>合并更新</strong>
+                                <span style="color:var(--text-muted)">按登记证号匹配，存在则更新，不存在则新增</span>
+                            </label>
+                            <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:13px">
+                                <input type="radio" name="import-mode" value="append">
+                                <strong>追加导入</strong>
+                                <span style="color:var(--text-muted)">直接添加所有行，不检查重复</span>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="upload-zone" id="import-zone" onclick="document.getElementById('import-file').click()">
+                        <i class="bi bi-file-earmark-arrow-up" style="font-size:40px;color:var(--primary)"></i>
+                        <p style="margin-top:12px;font-size:15px">点击或拖拽Excel文件到此处</p>
+                        <p style="font-size:12px;color:var(--text-muted)">支持 .xlsx 格式 | 先预览再导入</p>
+                        <input type="file" id="import-file" accept=".xlsx,.xls" style="display:none" onchange="previewImport(this)">
+                    </div>
+                    <div id="import-preview" style="margin-top:20px"></div>
+                    <div id="import-result" style="margin-top:20px"></div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header"><h5><i class="bi bi-list-columns"></i> 支持的字段映射</h5></div>
+                <div class="card-body">
+                    <div style="font-size:13px;color:var(--text-muted)">
+                        <p>系统支持以下字段的自动识别（括号内为常见表头别名）：</p>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:8px;margin-top:8px">
+                            <div><span class="badge-tag badge-blue">登记证号</span> 登记证号/证号/登记号/PD号</div>
+                            <div><span class="badge-tag badge-blue">农药名称</span> 农药名称/产品名称/名称/商品名</div>
+                            <div><span class="badge-tag badge-green">有效成分</span> 有效成分/成分/活性成分</div>
+                            <div><span class="badge-tag badge-green">有效成分含量</span> 有效成分含量/含量/成分含量</div>
+                            <div><span class="badge-tag badge-orange">剂型</span> 剂型/制剂类型</div>
+                            <div><span class="badge-tag badge-orange">毒性</span> 毒性/毒性等级</div>
+                            <div><span class="badge-tag badge-purple">登记证持有人</span> 登记证持有人/企业名称/持有人/生产企业</div>
+                            <div><span class="badge-tag badge-purple">农药类别</span> 农药类别/类别/分类</div>
+                            <div><span class="badge-tag badge-gray">总有效成分含量</span> 总有效成分含量/总含量</div>
+                            <div><span class="badge-tag badge-gray">首次批准日期</span> 首次批准日期/批准日期/登记日期</div>
+                            <div><span class="badge-tag badge-gray">有效期至</span> 有效期至/有效期限/到期日期</div>
+                            <div><span class="badge-tag badge-gray">有效成分英文名</span> 有效成分英文名/英文名</div>
+                            <div><span class="badge-tag badge-gray">制剂用药量</span> 制剂用药量/用药量/使用量</div>
+                            <div><span class="badge-tag badge-gray">备注</span> 备注/说明</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Detail Modal -->
+    <div class="modal-overlay" id="detail-modal" onclick="if(event.target===this)closeModal()">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 id="modal-title">登记详情</h5>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        let totalPages = 1;
+        let chartsLoaded = false;
+
+        // ========== Tab Switching ==========
+        function switchTab(tab) {
+            document.querySelectorAll('.nav-tabs li a').forEach(a => a.classList.remove('active'));
+            document.getElementById('tab-' + tab).classList.add('active');
+            document.getElementById('panel-search').classList.add('hidden');
+            document.getElementById('panel-dashboard').classList.add('hidden');
+            document.getElementById('panel-compare').classList.add('hidden');
+            document.getElementById('panel-manage').classList.add('hidden');
+            document.getElementById('panel-' + tab).classList.remove('hidden');
+            if (tab === 'dashboard' && !chartsLoaded) loadDashboard();
+            if (tab === 'manage') loadDbInfo();
+        }
+
+        // ========== Search ==========
+        async function doSearch(page) {
+            currentPage = page || 1;
+            const params = new URLSearchParams();
+            params.set('page', currentPage);
+            params.set('per_page', 20);
+            const q = document.getElementById('searchInput').value.trim();
+            if (q) params.set('q', q);
+            const cat = document.getElementById('filter-category').value;
+            if (cat) params.set('category', cat);
+            const tox = document.getElementById('filter-toxicity').value;
+            if (tox) params.set('toxicity', tox);
+            const form = document.getElementById('filter-formulation').value;
+            if (form) params.set('formulation', form);
+            const holder = document.getElementById('filter-holder').value.trim();
+            if (holder) params.set('holder', holder);
+            const ing = document.getElementById('filter-ingredient').value.trim();
+            if (ing) params.set('active_ingredient', ing);
+            const df = document.getElementById('filter-date-from').value.trim();
+            if (df) params.set('date_from', df);
+            const dt = document.getElementById('filter-date-to').value.trim();
+            if (dt) params.set('date_to', dt);
+
+            const tbody = document.getElementById('result-tbody');
+            tbody.innerHTML = '<tr><td colspan="10" class="loading"><div class="spinner"></div>搜索中...</td></tr>';
+
+            try {
+                const res = await fetch('/api/search?' + params.toString());
+                const data = await res.json();
+                document.getElementById('result-count').textContent = data.total.toLocaleString() + ' 条';
+                totalPages = data.total_pages;
+                renderTable(data.data);
+                renderPagination(data.total, data.page, data.total_pages);
+            } catch(e) {
+                tbody.innerHTML = '<tr><td colspan="10" style="color:var(--danger);text-align:center">搜索失败: ' + e.message + '</td></tr>';
+            }
+        }
+
+        function renderTable(rows) {
+            const tbody = document.getElementById('result-tbody');
+            if (!rows.length) {
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:20px;color:var(--text-muted)">无匹配结果</td></tr>';
+                return;
+            }
+            const toxColors = {'微毒':'badge-green','低毒':'badge-green','中等毒':'badge-orange','高毒':'badge-red','剧毒':'badge-red'};
+            const catColors = {'杀虫剂':'badge-red','杀菌剂':'badge-blue','除草剂':'badge-green','植物生长调节剂':'badge-purple','杀鼠剂':'badge-orange','卫生杀虫剂':'badge-red'};
+            tbody.innerHTML = rows.map(r => `
+                <tr onclick="showDetail(${r.id})" style="cursor:pointer">
+                    <td><strong>${r.reg_no || ''}</strong></td>
+                    <td>${r.product_name || ''}</td>
+                    <td>${r.category ? `<span class="badge-tag ${catColors[r.category]||'badge-gray'}">${r.category}</span>` : ''}</td>
+                    <td>${r.formulation || ''}</td>
+                    <td>${r.total_content || ''}</td>
+                    <td>${r.toxicity ? `<span class="badge-tag ${toxColors[r.toxicity]||'badge-gray'}">${r.toxicity}</span>` : ''}</td>
+                    <td>${r.active_ingredient || ''}</td>
+                    <td style="max-width:150px">${r.holder || ''}</td>
+                    <td>${r.valid_until || ''}</td>
+                    <td><button class="btn-outline" style="padding:2px 8px;font-size:12px" onclick="event.stopPropagation();showDetail(${r.id})">详情</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function renderPagination(total, page, pages) {
+            const el = document.getElementById('pagination');
+            if (pages <= 1) { el.innerHTML = `<span class="page-info">共 ${total.toLocaleString()} 条</span>`; return; }
+            let html = `<button ${page<=1?'disabled':''} onclick="doSearch(${page-1})">上一页</button>`;
+            let start = Math.max(1, page - 3);
+            let end = Math.min(pages, page + 3);
+            if (start > 1) html += `<button onclick="doSearch(1)">1</button>`;
+            if (start > 2) html += '<span class="page-info">...</span>';
+            for (let i = start; i <= end; i++) html += `<button class="${i===page?'active':''}" onclick="doSearch(${i})">${i}</button>`;
+            if (end < pages - 1) html += '<span class="page-info">...</span>';
+            if (end < pages) html += `<button onclick="doSearch(${pages})">${pages}</button>`;
+            html += `<button ${page>=pages?'disabled':''} onclick="doSearch(${page+1})">下一页</button>`;
+            html += `<span class="page-info">第 ${page}/${pages} 页 | 共 ${total.toLocaleString()} 条</span>`;
+            el.innerHTML = html;
+        }
+
+        function resetFilters() {
+            document.getElementById('searchInput').value = '';
+            document.getElementById('filter-category').value = '';
+            document.getElementById('filter-toxicity').value = '';
+            document.getElementById('filter-formulation').value = '';
+            document.getElementById('filter-holder').value = '';
+            document.getElementById('filter-ingredient').value = '';
+            document.getElementById('filter-date-from').value = '';
+            document.getElementById('filter-date-to').value = '';
+            doSearch(1);
+        }
+
+        function exportCSV() {
+            const params = new URLSearchParams();
+            const q = document.getElementById('searchInput').value.trim();
+            if (q) params.set('q', q);
+            ['category','toxicity','formulation','holder','active_ingredient'].forEach(f => {
+                const v = document.getElementById('filter-' + f.replace('active_ingredient','ingredient')).value.trim();
+                if (v) params.set(f, v);
+            });
+            window.location.href = '/api/export?' + params.toString();
+        }
+
+        // ========== Detail Modal ==========
+        async function showDetail(id) {
+            const modal = document.getElementById('detail-modal');
+            const body = document.getElementById('modal-body');
+            body.innerHTML = '<div class="loading"><div class="spinner"></div>加载中...</div>';
+            modal.classList.add('show');
+            try {
+                const res = await fetch(`/api/detail/${id}`);
+                const data = await res.json();
+                document.getElementById('modal-title').textContent = data.product_name + ' (' + data.reg_no + ')';
+                const fields = [
+                    ['登记证号','reg_no'],['首次批准日期','approval_date'],['有效期至','valid_until'],
+                    ['农药名称','product_name'],['农药类别','category'],['毒性','toxicity'],
+                    ['剂型','formulation'],['总有效成分含量','total_content'],
+                    ['有效成分','active_ingredient'],['有效成分英文名','active_ingredient_en'],
+                    ['有效成分含量','active_ingredient_content'],['登记证持有人','holder'],
+                    ['制剂用药量','dosage'],['备注','remarks']
+                ];
+                body.innerHTML = fields.map(([label, key]) => `
+                    <div class="detail-row">
+                        <div class="label">${label}</div>
+                        <div class="value">${data[key] || '<span style="color:#ccc">-</span>'}</div>
+                    </div>
+                `).join('');
+            } catch(e) {
+                body.innerHTML = '<p style="color:var(--danger)">加载失败</p>';
+            }
+        }
+        function closeModal() { document.getElementById('detail-modal').classList.remove('show'); }
+
+        // ========== Dashboard (Interactive) ==========
+        let dashboardFilters = {};
+        let dashboardCharts = {};
+        let dashFiltersLoaded = false;
+
+        function getDashParams() {
+            const params = new URLSearchParams();
+            const q = document.getElementById('dash-search').value.trim();
+            if (q) params.set('q', q);
+            const df = document.getElementById('dash-date-from').value.trim();
+            if (df) params.set('date_from', df);
+            const dt = document.getElementById('dash-date-to').value.trim();
+            if (dt) params.set('date_to', dt);
+            Object.entries(dashboardFilters).forEach(([key, val]) => {
+                if (val) params.set('f_' + key, val);
+            });
+            return params;
+        }
+
+        async function loadDashFilterOptions() {
+            if (dashFiltersLoaded) return;
+            try {
+                const res = await fetch('/api/filter_options');
+                const data = await res.json();
+                ['category', 'toxicity', 'formulation'].forEach(key => {
+                    const select = document.getElementById('dash-' + key);
+                    data[key].forEach(item => {
+                        const opt = document.createElement('option');
+                        opt.value = item.name;
+                        opt.textContent = item.name + ' (' + item.value + ')';
+                        select.appendChild(opt);
+                    });
+                });
+                dashFiltersLoaded = true;
+            } catch(e) { console.error('Failed to load filter options', e); }
+        }
+
+        async function loadDashboard() {
+            await loadDashFilterOptions();
+            await loadDashboardData();
+            chartsLoaded = true;
+        }
+
+        async function loadDashboardData() {
+            const params = getDashParams();
+            const url = '/api/stats/overview' + (params.toString() ? '?' + params.toString() : '');
+            document.getElementById('stat-total').textContent = '...';
+            document.getElementById('stat-holders').textContent = '...';
+            document.getElementById('stat-categories').textContent = '...';
+            document.getElementById('stat-ingredients').textContent = '...';
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                document.getElementById('stat-total').textContent = data.total.toLocaleString();
+                document.getElementById('stat-holders').textContent = (data.unique_holders || 0).toLocaleString();
+                document.getElementById('stat-categories').textContent = data.category.length;
+                document.getElementById('stat-ingredients').textContent = (data.unique_ingredients || 0).toLocaleString();
+                renderPie('chart-category', data.category, 'category');
+                renderPie('chart-toxicity', data.toxicity, 'toxicity');
+                renderBar('chart-formulation', data.formulation, 'formulation', '#378ADD');
+                renderBar('chart-ingredient', data.ingredient, 'active_ingredient', '#639922');
+                renderTimeline('chart-timeline', data.timeline);
+                renderHolderChart('chart-holder', data.holder);
+                renderFilterChips();
+            } catch(e) { console.error('Dashboard load error:', e); }
+        }
+
+        function applyDashFilter() {
+            const cat = document.getElementById('dash-category').value;
+            if (cat) dashboardFilters['category'] = cat; else delete dashboardFilters['category'];
+            const tox = document.getElementById('dash-toxicity').value;
+            if (tox) dashboardFilters['toxicity'] = tox; else delete dashboardFilters['toxicity'];
+            const form = document.getElementById('dash-formulation').value;
+            if (form) dashboardFilters['formulation'] = form; else delete dashboardFilters['formulation'];
+            loadDashboardData();
+        }
+
+        function toggleChartFilter(field, value) {
+            if (dashboardFilters[field] === value) {
+                delete dashboardFilters[field];
+            } else {
+                dashboardFilters[field] = value;
+            }
+            if (field === 'category') document.getElementById('dash-category').value = dashboardFilters[field] || '';
+            if (field === 'toxicity') document.getElementById('dash-toxicity').value = dashboardFilters[field] || '';
+            if (field === 'formulation') document.getElementById('dash-formulation').value = dashboardFilters[field] || '';
+            loadDashboardData();
+        }
+
+        function clearDashFilters() {
+            dashboardFilters = {};
+            document.getElementById('dash-search').value = '';
+            document.getElementById('dash-category').value = '';
+            document.getElementById('dash-toxicity').value = '';
+            document.getElementById('dash-formulation').value = '';
+            document.getElementById('dash-date-from').value = '';
+            document.getElementById('dash-date-to').value = '';
+            loadDashboardData();
+        }
+
+        function removeFilterChip(field) {
+            if (field === 'q') {
+                document.getElementById('dash-search').value = '';
+            } else if (field === 'date') {
+                document.getElementById('dash-date-from').value = '';
+                document.getElementById('dash-date-to').value = '';
+            } else {
+                delete dashboardFilters[field];
+                if (field === 'category') document.getElementById('dash-category').value = '';
+                if (field === 'toxicity') document.getElementById('dash-toxicity').value = '';
+                if (field === 'formulation') document.getElementById('dash-formulation').value = '';
+            }
+            loadDashboardData();
+        }
+
+        function renderFilterChips() {
+            const el = document.getElementById('dash-filter-chips');
+            const fieldLabels = {
+                category: '类别', toxicity: '毒性', formulation: '剂型',
+                holder: '企业', active_ingredient: '有效成分'
+            };
+            const chips = [];
+            const q = document.getElementById('dash-search').value.trim();
+            if (q) chips.push({key: 'q', label: '搜索', val: q});
+            const df = document.getElementById('dash-date-from').value.trim();
+            const dt = document.getElementById('dash-date-to').value.trim();
+            if (df || dt) chips.push({key: 'date', label: '日期', val: (df || '...') + ' ~ ' + (dt || '...')});
+            Object.entries(dashboardFilters).forEach(([k, v]) => {
+                chips.push({key: k, label: fieldLabels[k] || k, val: v});
+            });
+            if (chips.length === 0) {
+                el.innerHTML = '<span style="font-size:12px;color:var(--text-muted)"><i class="bi bi-info-circle"></i> 点击图表元素或使用筛选栏进行交互式筛选</span>';
+                return;
+            }
+            el.innerHTML = chips.map(c =>
+                `<span class="filter-chip">${c.label}: ${c.val}<span class="remove" onclick="removeFilterChip('${c.key}')">&times;</span></span>`
+            ).join('') + '<span style="font-size:12px;color:var(--primary);cursor:pointer;margin-left:8px" onclick="clearDashFilters()"><i class="bi bi-x-circle"></i> 清除全部</span>';
+        }
+
+        function renderPie(id, data, filterField) {
+            const el = document.getElementById(id);
+            if (dashboardCharts[id]) dashboardCharts[id].dispose();
+            const chart = echarts.init(el);
+            dashboardCharts[id] = chart;
+            const activeValue = dashboardFilters[filterField];
+            chart.setOption({
+                tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+                legend: { type: 'scroll', orient: 'vertical', right: 10, top: 20, bottom: 20, textStyle: {fontSize: 12} },
+                series: [{
+                    type: 'pie', radius: ['35%', '65%'], center: ['40%', '50%'],
+                    data: data.map(d => ({
+                        name: d.name, value: d.value,
+                        itemStyle: d.name === activeValue ? { borderColor: '#2F5496', borderWidth: 3, shadowBlur: 10, shadowColor: 'rgba(47,84,150,0.3)' } : { borderRadius: 6, borderColor: '#fff', borderWidth: 2 }
+                    })),
+                    label: { show: false },
+                    emphasis: { itemStyle: { shadowBlur: 10, shadowOffsetX: 0, shadowColor: 'rgba(0,0,0,0.3)' } }
+                }],
+                color: ['#2F5496','#378ADD','#5DCAA5','#F0997B','#D4537E','#AFA9EC','#EF9F27','#D85A30','#97C459','#85B7EB']
+            });
+            chart.on('click', function(params) { toggleChartFilter(filterField, params.name); });
+        }
+
+        function renderBar(id, data, filterField, color) {
+            const el = document.getElementById(id);
+            if (dashboardCharts[id]) dashboardCharts[id].dispose();
+            const chart = echarts.init(el);
+            dashboardCharts[id] = chart;
+            const activeValue = dashboardFilters[filterField];
+            chart.setOption({
+                tooltip: { trigger: 'axis', axisPointer: {type: 'shadow'} },
+                grid: { left: '3%', right: '4%', bottom: '15%', containLabel: true },
+                xAxis: { type: 'category', data: data.map(d => d.name), axisLabel: { rotate: 35, fontSize: 11, interval: 0 } },
+                yAxis: { type: 'value' },
+                series: [{
+                    type: 'bar',
+                    data: data.map(d => ({
+                        value: d.value,
+                        itemStyle: d.name === activeValue ? { color: '#2F5496', borderRadius: [4,4,0,0] } : { color: color, borderRadius: [4,4,0,0] }
+                    }))
+                }],
+                dataZoom: [{ type: 'slider', show: true, start: 0, end: 100, height: 20, bottom: 0 }]
+            });
+            chart.on('click', function(params) { toggleChartFilter(filterField, params.name); });
+        }
+
+        function renderTimeline(id, data) {
+            const el = document.getElementById(id);
+            if (dashboardCharts[id]) dashboardCharts[id].dispose();
+            const chart = echarts.init(el);
+            dashboardCharts[id] = chart;
+            const valid = data.filter(d => d.year && d.year >= '2000');
+            chart.setOption({
+                tooltip: { trigger: 'axis' },
+                grid: { left: '3%', right: '4%', bottom: '10%', containLabel: true },
+                xAxis: { type: 'category', data: valid.map(d => d.year), axisLabel: { rotate: 30 } },
+                yAxis: { type: 'value', name: '登记数量' },
+                series: [{
+                    type: 'line', data: valid.map(d => d.count), smooth: true,
+                    areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
+                        colorStops: [{offset:0,color:'rgba(47,84,150,0.3)'},{offset:1,color:'rgba(47,84,150,0.01)'}] } },
+                    itemStyle: { color: '#2F5496' }, lineStyle: { width: 2 }
+                }]
+            });
+        }
+
+        function renderHolderChart(id, data) {
+            const el = document.getElementById(id);
+            if (dashboardCharts[id]) dashboardCharts[id].dispose();
+            const chart = echarts.init(el);
+            dashboardCharts[id] = chart;
+            const sorted = [...data].sort((a, b) => a.value - b.value);
+            const activeValue = dashboardFilters['holder'];
+            chart.setOption({
+                tooltip: { trigger: 'axis', axisPointer: {type: 'shadow'} },
+                grid: { left: '3%', right: '8%', containLabel: true },
+                xAxis: { type: 'value' },
+                yAxis: { type: 'category', data: sorted.map(d => d.name), axisLabel: { fontSize: 11 } },
+                series: [{
+                    type: 'bar',
+                    data: sorted.map(d => ({
+                        value: d.value,
+                        itemStyle: d.name === activeValue ? { color: '#2F5496', borderRadius: [0,4,4,0] } : { color: '#534AB7', borderRadius: [0,4,4,0] }
+                    }))
+                }]
+            });
+            chart.on('click', function(params) { toggleChartFilter('holder', params.name); });
+        }
+
+        // ========== Compare ==========
+        let compareMode = 'single';
+        function switchCompareMode(mode) {
+            compareMode = mode;
+            document.getElementById('compare-tab-single').classList.toggle('active', mode === 'single');
+            document.getElementById('compare-tab-excel').classList.toggle('active', mode === 'excel');
+            document.getElementById('compare-single').classList.toggle('hidden', mode !== 'single');
+            document.getElementById('compare-excel').classList.toggle('hidden', mode !== 'excel');
+        }
+
+        async function doCompare() {
+            const body = {};
+            ['name:product_name','ingredient:active_ingredient','formulation:formulation','holder:holder','category:category']
+            .forEach(pair => {
+                const [el, key] = pair.split(':');
+                const v = document.getElementById('cmp-' + el).value.trim();
+                if (v) body[key] = v;
+            });
+            if (!Object.keys(body).length) { alert('请至少输入一项产品信息'); return; }
+            const el = document.getElementById('compare-results-single');
+            el.innerHTML = '<div class="loading"><div class="spinner"></div>对比中...</div>';
+            try {
+                const res = await fetch('/api/compare', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+                const data = await res.json();
+                renderCompareSingle(data);
+            } catch(e) { el.innerHTML = '<p style="color:var(--danger)">对比失败: ' + e.message + '</p>'; }
+        }
+
+        function renderCompareSingle(data) {
+            const el = document.getElementById('compare-results-single');
+            if (!data.matches.length) {
+                el.innerHTML = '<div class="card"><div class="card-body" style="text-align:center;color:var(--text-muted)">未找到匹配的产品</div></div>';
+                return;
+            }
+            const toxColors = {'微毒':'badge-green','低毒':'badge-green','中等毒':'badge-orange','高毒':'badge-red','剧毒':'badge-red'};
+            let html = `<div class="card"><div class="card-header"><h5>找到 ${data.total} 个匹配产品</h5></div><div class="card-body">`;
+
+            // Input summary
+            html += '<div style="margin-bottom:16px;padding:12px;background:#f5f7fa;border-radius:8px"><strong>输入信息：</strong>';
+            html += Object.entries(data.input).filter(([k,v])=>v).map(([k,v])=>`<span class="badge-tag badge-blue" style="margin-right:6px">${v}</span>`).join('');
+            html += '</div>';
+
+            // Matches
+            data.matches.forEach((m, i) => {
+                const score = m.match_score || 0;
+                const scoreClass = score >= 150 ? 'score-high' : score >= 80 ? 'score-medium' : 'score-low';
+                html += `
+                <div class="match-row" onclick="showDetail(${m.id})" style="cursor:pointer">
+                    <div class="match-score ${scoreClass}">${score}<br><span style="font-size:10px">分</span></div>
+                    <div>
+                        <strong>${m.product_name || ''}</strong> <span class="badge-tag badge-gray">${m.reg_no || ''}</span>
+                        <div style="font-size:12px;color:var(--text-muted);margin-top:4px">
+                            ${m.category||''} | ${m.formulation||''} | ${m.total_content||''} | ${m.toxicity ? `<span class="badge-tag ${toxColors[m.toxicity]||'badge-gray'}">${m.toxicity}</span>` : ''}
+                        </div>
+                        <div style="font-size:12px;color:var(--text-muted)">${m.holder||''}</div>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-muted)">
+                        有效成分: ${m.active_ingredient||''}<br>
+                        含量: ${m.active_ingredient_content||''}<br>
+                        有效期至: ${m.valid_until||''}
+                    </div>
+                    <button class="btn-outline" style="padding:4px 10px;font-size:12px" onclick="event.stopPropagation();showDetail(${m.id})">详情</button>
+                </div>`;
+            });
+            html += '</div></div>';
+            el.innerHTML = html;
+        }
+
+        async function uploadExcel(input) {
+            const file = input.files[0];
+            if (!file) return;
+            const el = document.getElementById('compare-results-excel');
+            el.innerHTML = '<div class="loading"><div class="spinner"></div>上传并对比中，请稍候...</div>';
+
+            const formData = new FormData();
+            formData.append('file', file);
+            try {
+                const res = await fetch('/api/compare/excel', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.error) { el.innerHTML = '<p style="color:var(--danger)">' + data.error + '</p>'; return; }
+                renderCompareExcel(data);
+            } catch(e) { el.innerHTML = '<p style="color:var(--danger)">上传失败: ' + e.message + '</p>'; }
+        }
+
+        function renderCompareExcel(data) {
+            const el = document.getElementById('compare-results-excel');
+            let html = `
+            <div class="stats-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">
+                <div class="stat-card"><div class="value">${data.total}</div><div class="label">上传记录数</div></div>
+                <div class="stat-card"><div class="value" style="color:var(--success)">${data.matched}</div><div class="label">已匹配</div></div>
+                <div class="stat-card"><div class="value" style="color:#185FA5">${data.high_confidence}</div><div class="label">高匹配度</div></div>
+                <div class="stat-card"><div class="value" style="color:var(--danger)">${data.no_match}</div><div class="label">未匹配</div></div>
+            </div>`;
+
+            // Matched column info
+            const colLabels = {product_name:'农药名称',active_ingredient:'有效成分',formulation:'剂型',holder:'企业',category:'类别',reg_no:'登记证号'};
+            html += '<div style="margin-bottom:12px;font-size:13px;color:var(--text-muted)">识别到列: ' +
+                Object.entries(data.col_map).map(([k,v]) => colLabels[k]||k).join(', ') + '</div>';
+
+            // Results table
+            html += '<div class="card"><div class="card-header"><h5>对比结果</h5></div>';
+            html += '<div style="overflow-x:auto"><table class="data-table"><thead><tr>';
+            html += '<th>行</th><th>输入产品</th><th>最佳匹配</th><th>登记证号</th><th>匹配度</th><th>操作</th>';
+            html += '</tr></thead><tbody>';
+
+            data.results.forEach(r => {
+                const inputText = Object.entries(r.input).filter(([k,v])=>v).map(([k,v])=>v).join(' / ') || '-';
+                const best = r.matches && r.matches[0];
+                const score = r.best_score || 0;
+                const scoreClass = score >= 150 ? 'score-high' : score >= 80 ? 'score-medium' : 'score-low';
+                html += `<tr>
+                    <td>${r.row}</td>
+                    <td style="max-width:200px">${inputText}</td>
+                    <td>${best ? best.product_name : '<span style="color:var(--text-muted)">未匹配</span>'}</td>
+                    <td>${best ? best.reg_no : '-'}</td>
+                    <td class="match-score ${scoreClass}">${score > 0 ? score : '-'}</td>
+                    <td>${best ? `<button class="btn-outline" style="padding:2px 8px;font-size:12px" onclick="showDetail(${best.id})">详情</button>` : ''}</td>
+                </tr>`;
+            });
+            html += '</tbody></table></div></div>';
+            el.innerHTML = html;
+        }
+
+        // ========== Data Management ==========
+        let pendingImportFile = null;
+
+        async function loadDbInfo() {
+            try {
+                const res = await fetch('/api/db_info');
+                const data = await res.json();
+                document.getElementById('manage-total').textContent = data.total_records.toLocaleString();
+                document.getElementById('manage-holders').textContent = data.unique_holders.toLocaleString();
+                document.getElementById('manage-regnos').textContent = data.unique_reg_nos.toLocaleString();
+                document.getElementById('manage-dbsize').textContent = data.db_size_mb;
+            } catch(e) { console.error('Failed to load db info', e); }
+        }
+
+        async function previewImport(input) {
+            const file = input.files[0];
+            if (!file) return;
+            pendingImportFile = file;
+            const el = document.getElementById('import-preview');
+            el.innerHTML = '<div class="loading"><div class="spinner"></div>解析Excel中...</div>';
+            document.getElementById('import-result').innerHTML = '';
+
+            const formData = new FormData();
+            formData.append('file', file);
+            try {
+                const res = await fetch('/api/preview_excel', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.error) {
+                    el.innerHTML = '<div class="card"><div class="card-body" style="color:var(--danger)">' + data.error + '</div></div>';
+                    return;
+                }
+                renderImportPreview(data);
+            } catch(e) {
+                el.innerHTML = '<div class="card"><div class="card-body" style="color:var(--danger)">解析失败: ' + e.message + '</div></div>';
+            }
+        }
+
+        function renderImportPreview(data) {
+            const el = document.getElementById('import-preview');
+            const fieldLabels = {
+                reg_no: '登记证号', approval_date: '首次批准日期', valid_until: '有效期至',
+                product_name: '农药名称', toxicity: '毒性', formulation: '剂型',
+                holder: '登记证持有人', category: '农药类别', total_content: '总有效成分含量',
+                active_ingredient: '有效成分', active_ingredient_en: '有效成分英文名',
+                active_ingredient_content: '有效成分含量', dosage: '制剂用药量', remarks: '备注'
+            };
+
+            let html = '<div class="card"><div class="card-header"><h5>预览结果</h5></div><div class="card-body">';
+
+            // File info
+            html += '<div style="margin-bottom:16px">';
+            html += '<span class="badge-tag badge-blue" style="font-size:13px">' + data.filename + '</span> ';
+            html += '<span class="badge-tag badge-gray">工作表: ' + data.sheet_name + '</span> ';
+            html += '<span class="badge-tag badge-green">数据行: ' + data.total_rows.toLocaleString() + '</span>';
+            html += '</div>';
+
+            // Matched fields
+            const matched = data.matched_fields;
+            const matchedCount = Object.keys(matched).length;
+            html += '<div style="margin-bottom:16px">';
+            html += '<strong style="font-size:13px">识别到 ' + matchedCount + ' 个字段：</strong><br>';
+            html += '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">';
+            Object.entries(matched).forEach(([field, idx]) => {
+                html += '<span class="badge-tag badge-blue">' + (fieldLabels[field] || field) + ' → 列' + (idx+1) + '</span>';
+            });
+            html += '</div></div>';
+
+            // Unmatched headers
+            if (data.unmatched_headers && data.unmatched_headers.length > 0) {
+                html += '<div style="margin-bottom:16px">';
+                html += '<strong style="font-size:13px;color:var(--warning)">未识别的列头：</strong> ';
+                html += '<span style="font-size:13px;color:var(--text-muted)">' + data.unmatched_headers.join(', ') + '</span>';
+                html += '</div>';
+            }
+
+            // Sample data table
+            if (data.sample_data && data.sample_data.length > 0) {
+                html += '<div style="margin-bottom:16px">';
+                html += '<strong style="font-size:13px">前 ' + data.sample_data.length + ' 行预览：</strong>';
+                html += '<div style="overflow-x:auto;margin-top:8px"><table class="data-table"><thead><tr>';
+                Object.entries(matched).forEach(([field, idx]) => {
+                    html += '<th>' + (fieldLabels[field] || field) + '</th>';
+                });
+                html += '</tr></thead><tbody>';
+                data.sample_data.forEach(item => {
+                    html += '<tr>';
+                    Object.entries(matched).forEach(([field, idx]) => {
+                        html += '<td>' + (item[field] || '<span style="color:#ccc">-</span>') + '</td>';
+                    });
+                    html += '</tr>';
+                });
+                html += '</tbody></table></div></div>';
+            }
+
+            // Import button
+            html += '<div style="margin-top:20px;padding:16px;background:#f5f7fa;border-radius:8px;text-align:center">';
+            html += '<p style="margin-bottom:12px;color:var(--text-muted);font-size:13px">确认无误后点击导入按钮</p>';
+            html += '<button class="btn-primary" onclick="doImport()" style="padding:12px 40px;font-size:15px"><i class="bi bi-download"></i> 确认导入</button>';
+            html += ' <button class="btn-outline" onclick="cancelImport()" style="padding:12px 24px;font-size:15px">取消</button>';
+            html += '</div>';
+
+            html += '</div></div>';
+            el.innerHTML = html;
+        }
+
+        function cancelImport() {
+            pendingImportFile = null;
+            document.getElementById('import-file').value = '';
+            document.getElementById('import-preview').innerHTML = '';
+            document.getElementById('import-result').innerHTML = '';
+        }
+
+        async function doImport() {
+            if (!pendingImportFile) { alert('请先选择Excel文件'); return; }
+            const mode = document.querySelector('input[name="import-mode"]:checked').value;
+            const el = document.getElementById('import-result');
+            el.innerHTML = '<div class="loading"><div class="spinner"></div>导入中，请稍候...（大量数据可能需要几十秒）</div>';
+
+            const formData = new FormData();
+            formData.append('file', pendingImportFile);
+            formData.append('mode', mode);
+            try {
+                const res = await fetch('/api/import', { method: 'POST', body: formData });
+                const data = await res.json();
+                if (data.error) {
+                    el.innerHTML = '<div class="card"><div class="card-body" style="color:var(--danger)">' + data.error + '</div></div>';
+                    return;
+                }
+                renderImportResult(data);
+                loadDbInfo(); // Refresh stats
+            } catch(e) {
+                el.innerHTML = '<div class="card"><div class="card-body" style="color:var(--danger)">导入失败: ' + e.message + '</div></div>';
+            }
+        }
+
+        function renderImportResult(data) {
+            const el = document.getElementById('import-result');
+            const fieldLabels = {
+                reg_no: '登记证号', product_name: '农药名称', active_ingredient: '有效成分',
+                formulation: '剂型', holder: '登记证持有人', category: '农药类别',
+                toxicity: '毒性', total_content: '总有效成分含量', approval_date: '首次批准日期',
+                valid_until: '有效期至', active_ingredient_en: '有效成分英文名',
+                active_ingredient_content: '有效成分含量', dosage: '制剂用药量', remarks: '备注'
+            };
+
+            let html = '<div class="card"><div class="card-header"><h5 style="color:var(--success)"><i class="bi bi-check-circle"></i> 导入完成</h5></div><div class="card-body">';
+
+            // Stats
+            html += '<div class="stats-grid" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px">';
+            html += '<div class="stat-card"><div class="value">' + data.total_rows.toLocaleString() + '</div><div class="label">总处理行数</div></div>';
+            html += '<div class="stat-card"><div class="value" style="color:var(--success)">' + data.inserted.toLocaleString() + '</div><div class="label">' + (data.mode === 'merge' ? '新增记录' : '插入记录') + '</div></div>';
+            if (data.mode === 'merge') {
+                html += '<div class="stat-card"><div class="value" style="color:#185FA5">' + data.updated.toLocaleString() + '</div><div class="label">更新记录</div></div>';
+            } else {
+                html += '<div class="stat-card"><div class="value" style="color:var(--text-muted)">-</div><div class="label">更新记录</div></div>';
+            }
+            html += '<div class="stat-card"><div class="value" style="color:var(--danger)">' + data.error_count + '</div><div class="label">错误数</div></div>';
+            html += '</div>';
+
+            // DB total
+            html += '<div style="padding:12px;background:#eaf3de;border-radius:8px;margin-bottom:16px;font-size:14px">';
+            html += '<strong>数据库当前总记录数：' + data.total_in_db.toLocaleString() + '</strong>';
+            html += '</div>';
+
+            // Matched fields
+            html += '<div style="margin-bottom:12px;font-size:13px;color:var(--text-muted)">';
+            html += '导入字段：' + data.matched_fields.map(f => fieldLabels[f] || f).join('、');
+            html += '</div>';
+
+            // Errors
+            if (data.errors && data.errors.length > 0) {
+                html += '<div style="margin-top:16px">';
+                html += '<strong style="color:var(--danger);font-size:13px">错误详情（前' + data.errors.length + '条）：</strong>';
+                html += '<div style="margin-top:8px;max-height:200px;overflow-y:auto;background:#fcebeb;border-radius:6px;padding:12px">';
+                data.errors.forEach(err => {
+                    html += '<div style="font-size:12px;color:#A32D2D;margin-bottom:4px">' + err + '</div>';
+                });
+                html += '</div></div>';
+            }
+
+            // Success message
+            html += '<div style="margin-top:16px;padding:12px;background:#eaf3de;border-radius:8px;text-align:center">';
+            html += '<span style="font-size:14px;color:#3B6D11"><i class="bi bi-check-circle-fill"></i> 数据导入成功！切换到"数据检索"或"可视化仪表盘"可查看更新后的数据。</span>';
+            html += '</div>';
+
+            html += '</div></div>';
+            el.innerHTML = html;
+
+            // Clear pending file
+            pendingImportFile = null;
+            document.getElementById('import-file').value = '';
+        }
+
+        // ========== Init ==========
+        async function loadFilters() {
+            try {
+                const res = await fetch('/api/filter_options');
+                const data = await res.json();
+                ['category','toxicity','formulation'].forEach(key => {
+                    const select = document.getElementById('filter-' + key);
+                    data[key].forEach(item => {
+                        const opt = document.createElement('option');
+                        opt.value = item.name;
+                        opt.textContent = `${item.name} (${item.value})`;
+                        select.appendChild(opt);
+                    });
+                });
+            } catch(e) { console.error('Failed to load filters', e); }
+        }
+
+        document.getElementById('searchInput').addEventListener('keypress', e => { if (e.key === 'Enter') doSearch(1); });
+        document.getElementById('filter-holder').addEventListener('keypress', e => { if (e.key === 'Enter') doSearch(1); });
+        document.getElementById('filter-ingredient').addEventListener('keypress', e => { if (e.key === 'Enter') doSearch(1); });
+        ['dash-date-from', 'dash-date-to'].forEach(id => {
+            document.getElementById(id).addEventListener('keypress', e => { if (e.key === 'Enter') applyDashFilter(); });
+        });
+
+        // Drag & drop for compare upload zone
+        const uploadZone = document.getElementById('upload-zone');
+        uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+        uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+        uploadZone.addEventListener('drop', e => {
+            e.preventDefault();
+            uploadZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file) { document.getElementById('excel-file').files = e.dataTransfer.files; uploadExcel(document.getElementById('excel-file')); }
+        });
+
+        // Drag & drop for import zone
+        const importZone = document.getElementById('import-zone');
+        importZone.addEventListener('dragover', e => { e.preventDefault(); importZone.classList.add('dragover'); });
+        importZone.addEventListener('dragleave', () => importZone.classList.remove('dragover'));
+        importZone.addEventListener('drop', e => {
+            e.preventDefault();
+            importZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file) { document.getElementById('import-file').files = e.dataTransfer.files; previewImport(document.getElementById('import-file')); }
+        });
+
+        loadFilters();
+    </script>
+</body>
+</html>
